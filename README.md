@@ -21,12 +21,23 @@ On Windows PowerShell, run `.\minikv` instead.
 | `GET Mom` | Prints 98765, or `(nil)` if there is no such name |
 | `DEL Mom` | Deletes Mom |
 | `COUNT` | Prints how many names are saved |
+| `EXPIRE otp 30` | Deletes otp after 30 seconds |
+| `TTL otp` | Prints how many seconds otp has left |
 
 ## Why a hash map?
 
 Finding a name in a plain array means checking entries one by one, O(n).
 A hash map turns the name into a slot number and goes almost straight there,
 O(1) on average.
+
+## How expiry works
+
+Each key stores its value and the time it expires. There is no background timer.
+When a key is requested, the program compares its expiry time with the current
+time and deletes it if it is too late. This is called lazy deletion.
+
+The cost is that an expired key uses memory until someone asks for it or runs
+`COUNT`. Running `SET` on a key again clears its expiry.
 
 ## Known limits
 
@@ -36,7 +47,7 @@ O(1) on average.
 ## Plan
 
 - [x] SET, GET, DEL, COUNT
-- [ ] Keys that expire
+- [x] Keys that expire
 - [ ] Tests
 - [ ] Size limit that removes the least recently used key
 - [ ] Saving to a file
