@@ -1,3 +1,5 @@
 minikv
 minikv.exe
+tests
+tests.exe
 *.o

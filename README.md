@@ -13,6 +13,21 @@ g++ minikv.cpp -o minikv
 
 On Windows PowerShell, run `.\minikv` instead.
 
+## Test it
+
+```bash
+g++ tests.cpp -o tests
+./tests
+```
+
+## Files
+
+| File | What is in it |
+|---|---|
+| `store.h` | Saves, finds, deletes and expires keys |
+| `minikv.cpp` | Reads commands and prints answers |
+| `tests.cpp` | Checks that the store works |
+
 ## Commands
 
 | Command | What it does |
@@ -48,7 +63,7 @@ The cost is that an expired key uses memory until someone asks for it or runs
 
 - [x] SET, GET, DEL, COUNT
 - [x] Keys that expire
-- [ ] Tests
+- [x] Tests
 - [ ] Size limit that removes the least recently used key
 - [ ] Saving to a file
 - [ ] Access over a network
