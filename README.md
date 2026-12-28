@@ -28,6 +28,14 @@ g++ tests.cpp -o tests
 | `minikv.cpp` | Reads commands and prints answers |
 | `tests.cpp` | Checks that the store works |
 
+## Size limit
+
+The store keeps at most 1000 keys. To choose another limit, pass a number:
+
+```bash
+./minikv 3
+```
+
 ## Commands
 
 | Command | What it does |
@@ -54,6 +62,17 @@ time and deletes it if it is too late. This is called lazy deletion.
 The cost is that an expired key uses memory until someone asks for it or runs
 `COUNT`. Running `SET` on a key again clears its expiry.
 
+## How the size limit works
+
+When the store is full, adding a new key removes the least recently used (LRU)
+one. `SET` and `GET` count as using a key.
+
+- A doubly linked list keeps the keys in order of use, most recent at the front.
+- The hash map remembers where each key is in that list.
+
+Together they find, move and remove a key in O(1) on average. A list alone would
+need a search, and a hash map alone does not know the order.
+
 ## Known limits
 
 - A value cannot contain spaces yet.
@@ -64,7 +83,7 @@ The cost is that an expired key uses memory until someone asks for it or runs
 - [x] SET, GET, DEL, COUNT
 - [x] Keys that expire
 - [x] Tests
-- [ ] Size limit that removes the least recently used key
+- [x] Size limit that removes the least recently used key
 - [ ] Saving to a file
 - [ ] Access over a network
 - [ ] Docker and speed results

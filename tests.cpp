@@ -55,9 +55,37 @@ void testExpiry() {
     check(s.count() == 2, "COUNT ignores an expired key nobody asked for");
 }
 
+void testSizeLimit() {
+    Store s(2);
+    s.set("a", "1");
+    s.set("b", "2");
+    s.get("a");  // now b is the least recently used
+    s.set("c", "3");
+    check(s.count() == 2, "the store never goes over its limit");
+    check(s.get("b") == "(nil)", "the least recently used key is removed");
+    check(s.get("a") == "1", "a key that was just read is kept");
+
+    s.set("c", "33");  // c exists, so nothing should be removed
+    check(s.get("a") == "1" && s.get("c") == "33", "replacing a value removes nothing");
+
+    s.set("a", "11");  // using SET also counts as using the key
+    s.set("d", "4");
+    check(s.get("a") == "11" && s.get("c") == "(nil)", "SET marks a key as used");
+
+    s.del("a");
+    s.set("e", "5");
+    check(s.get("d") == "4" && s.get("e") == "5", "deleting a key frees its place");
+
+    Store one(1);
+    one.set("x", "1");
+    one.set("y", "2");
+    check(one.get("x") == "(nil)" && one.get("y") == "2", "a limit of 1 works");
+}
+
 int main() {
     testBasics();
     testExpiry();
+    testSizeLimit();
     if (failed == 0) cout << "\nAll tests passed\n";
     else cout << "\n" << failed << " test(s) failed\n";
     return failed == 0 ? 0 : 1;

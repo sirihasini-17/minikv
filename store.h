@@ -3,6 +3,7 @@
 #pragma once
 
 #include <chrono>
+#include <list>
 #include <string>
 #include <unordered_map>
 
@@ -10,12 +11,29 @@
 struct Entry {
     std::string value;
     long long expiresAt;  // time in milliseconds, 0 means "never expires"
+    std::list<std::string>::iterator place;  // where this key is in the usage list
 };
 
 class Store {
 public:
+    // When the store is full, adding a key removes the least recently used one.
+    explicit Store(int maxKeys = 1000) : maxKeys(maxKeys) {}
+
+    // A copied store would still point into the old store's list, so forbid copying.
+    Store(const Store&) = delete;
+    Store& operator=(const Store&) = delete;
+
     void set(const std::string& key, const std::string& value) {
-        entries[key] = Entry{value, 0};
+        auto it = entries.find(key);
+        if (it != entries.end()) {  // the key is already here: replace its value
+            it->second.value = value;
+            it->second.expiresAt = 0;
+            markUsed(it->second);
+            return;
+        }
+        if (static_cast<int>(entries.size()) >= maxKeys) removeLeastRecent();
+        usage.push_front(key);
+        entries[key] = Entry{value, 0, usage.begin()};
     }
 
     // Is this key saved and still valid? An expired key is deleted here,
@@ -24,7 +42,7 @@ public:
         auto it = entries.find(key);
         if (it == entries.end()) return false;
         if (isExpired(it->second)) {
-            entries.erase(it);
+            remove(it);
             return false;
         }
         return true;
@@ -33,15 +51,20 @@ public:
     // Returns the value, or "(nil)" if there is no such key.
     std::string get(const std::string& key) {
         if (!exists(key)) return "(nil)";
-        return entries[key].value;
+        Entry& entry = entries[key];
+        markUsed(entry);
+        return entry.value;
     }
 
-    void del(const std::string& key) { entries.erase(key); }
+    void del(const std::string& key) {
+        auto it = entries.find(key);
+        if (it != entries.end()) remove(it);
+    }
 
     // Counts the keys, after deleting every expired one.
     int count() {
         for (auto it = entries.begin(); it != entries.end();) {
-            if (isExpired(it->second)) it = entries.erase(it);
+            if (isExpired(it->second)) it = remove(it);
             else ++it;
         }
         return static_cast<int>(entries.size());
@@ -63,7 +86,24 @@ public:
     }
 
 private:
-    std::unordered_map<std::string, Entry> entries;
+    using Map = std::unordered_map<std::string, Entry>;
+
+    int maxKeys;
+    Map entries;
+    std::list<std::string> usage;  // front = used most recently, back = least
+
+    // Moves a key to the front of the usage list. Nothing is copied.
+    void markUsed(Entry& entry) { usage.splice(usage.begin(), usage, entry.place); }
+
+    // Removes a key from both the list and the map. Returns the next map position.
+    Map::iterator remove(Map::iterator it) {
+        usage.erase(it->second.place);
+        return entries.erase(it);
+    }
+
+    void removeLeastRecent() {
+        if (!usage.empty()) remove(entries.find(usage.back()));
+    }
 
     // Current time in milliseconds. steady_clock only moves forward, so changing
     // the computer's clock cannot make keys expire early or late.

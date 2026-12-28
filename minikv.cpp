@@ -1,13 +1,21 @@
 // MiniKV: save a value under a name, then find it by that name.
 // This file reads commands and prints answers. The storage is in store.h.
+#include <cstdlib>
 #include <iostream>
 #include <string>
 
 #include "store.h"
 using namespace std;
 
-int main() {
-    Store store;
+int main(int argc, char** argv) {
+    int maxKeys = 1000;
+    if (argc > 1) maxKeys = atoi(argv[1]);  // for example: ./minikv 3
+    if (maxKeys < 1) {
+        cout << "the size limit must be a number, 1 or more\n";
+        return 1;
+    }
+
+    Store store(maxKeys);
     string command, key, value;
 
     while (cin >> command) {
