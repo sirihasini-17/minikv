@@ -3,3 +3,5 @@ minikv.exe
 tests
 tests.exe
 *.o
+*.db
+*.db.tmp

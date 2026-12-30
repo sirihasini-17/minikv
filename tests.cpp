@@ -1,9 +1,12 @@
 // Checks that the store works. Run it after every change.
 #include <chrono>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <thread>
 
+#include "datafile.h"
 #include "store.h"
 using namespace std;
 
@@ -82,10 +85,65 @@ void testSizeLimit() {
     check(one.get("x") == "(nil)" && one.get("y") == "2", "a limit of 1 works");
 }
 
+void writeFile(const string& path, const string& text) { ofstream(path) << text; }
+
+string readFile(const string& path) {
+    ifstream in(path);
+    return string(istreambuf_iterator<char>(in), {});
+}
+
+void testSavingToDisk() {
+    const string path = "test.db";
+    remove(path.c_str());
+    {
+        Store s;
+        DataFile file(path);
+        check(file.open(s) && s.count() == 0, "a missing file means an empty store");
+        file.saveSet("Mom", "98765");
+        file.saveSet("Dad", "1");
+        file.saveSet("Dad", "2");
+        file.saveSet("old", "x");
+        file.saveDel("old");
+        file.saveSet("soon", "x");
+        file.saveExpire("soon", 1);
+        file.saveSet("later", "x");
+        file.saveExpire("later", 100);
+    }
+    waitMs(1100);  // "soon" expires while the store is closed
+    {
+        Store s;
+        DataFile file(path);
+        check(file.open(s) && s.get("Mom") == "98765", "a value is still there after a restart");
+        check(s.get("Dad") == "2", "the newest value wins");
+        check(s.get("old") == "(nil)", "a deleted key stays deleted");
+        check(s.get("soon") == "(nil)", "a key can expire while the program is closed");
+        check(s.ttl("later") > 90 && s.ttl("later") < 100, "the time left continues correctly");
+        check(readFile(path).find("Dad 1") == string::npos, "old lines are cleaned up at startup");
+    }
+
+    writeFile(path, "SET a 1\nSET b 22");  // crashed before the line was finished
+    {
+        Store s;
+        DataFile file(path);
+        check(file.open(s) && s.get("a") == "1" && s.get("b") == "(nil)",
+              "a half-written last line is ignored");
+    }
+
+    writeFile(path, "SET a 1\nrubbish\nSET b 2\n");
+    {
+        Store s;
+        DataFile file(path);
+        check(!file.open(s), "a damaged file is reported");
+        check(readFile(path) == "SET a 1\nrubbish\nSET b 2\n", "a damaged file is not changed");
+    }
+    remove(path.c_str());
+}
+
 int main() {
     testBasics();
     testExpiry();
     testSizeLimit();
+    testSavingToDisk();
     if (failed == 0) cout << "\nAll tests passed\n";
     else cout << "\n" << failed << " test(s) failed\n";
     return failed == 0 ? 0 : 1;
