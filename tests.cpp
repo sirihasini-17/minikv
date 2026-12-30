@@ -6,8 +6,7 @@
 #include <string>
 #include <thread>
 
-#include "datafile.h"
-#include "store.h"
+#include "commands.h"
 using namespace std;
 
 int failed = 0;
@@ -139,11 +138,42 @@ void testSavingToDisk() {
     remove(path.c_str());
 }
 
+void testCommands() {
+    const string path = "test.db";
+    remove(path.c_str());
+    {
+        Store s(2);
+        DataFile file(path);
+        file.open(s);
+        auto run = [&](const string& line) { return runCommand(line, s, file); };
+        check(run("SET name ravi kumar") == "OK", "SET accepts a value with spaces");
+        check(run("GET name") == "ravi kumar", "GET gives the whole value back");
+        check(run("SET name") == "SET needs a key and a value", "SET without a value is refused");
+        check(run("GET") == "GET needs a key", "GET without a key is refused");
+        check(run("EXPIRE name abc") == "seconds must be a number", "EXPIRE needs a number");
+        check(run("EXPIRE name 0") != "OK", "EXPIRE refuses 0 seconds");
+        check(run("TTL name") == "never expires", "TTL of a normal key");
+        check(run("FLY") == "unknown command", "an unknown command is refused");
+        run("SET b 2");
+        run("GET name");
+        run("SET c 3");  // removes b
+    }
+    {
+        Store s(2);
+        DataFile file(path);
+        file.open(s);
+        check(s.get("name") == "ravi kumar" && s.get("b") == "(nil)" && s.get("c") == "3",
+              "a restart gives the same keys, even after the limit removed one");
+    }
+    remove(path.c_str());
+}
+
 int main() {
     testBasics();
     testExpiry();
     testSizeLimit();
     testSavingToDisk();
+    testCommands();
     if (failed == 0) cout << "\nAll tests passed\n";
     else cout << "\n" << failed << " test(s) failed\n";
     return failed == 0 ? 0 : 1;

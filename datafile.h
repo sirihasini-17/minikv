@@ -59,7 +59,7 @@ private:
             std::string command, key, value;
             long long time;
             words >> command >> key;
-            if (command == "SET" && words >> value) {
+            if (command == "SET" && std::getline(words >> std::ws, value)) {
                 store.set(key, value);
             } else if (command == "DEL" && !key.empty()) {
                 store.del(key);

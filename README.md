@@ -13,6 +13,24 @@ g++ -std=c++17 minikv.cpp -o minikv
 
 On Windows PowerShell, run `.\minikv` instead.
 
+## Run it as a server
+
+Needs Linux or Mac. On Windows, use WSL.
+
+```bash
+g++ -std=c++17 server.cpp -o server
+./server
+```
+
+In a second terminal, connect and type commands:
+
+```bash
+nc 127.0.0.1 6380
+```
+
+You can choose the port and the size limit: `./server 7000 500`. By default only
+this computer can connect, because there is no password.
+
 ## Test it
 
 ```bash
@@ -26,8 +44,10 @@ g++ -std=c++17 tests.cpp -o tests
 |---|---|
 | `store.h` | Saves, finds, deletes and expires keys |
 | `datafile.h` | Saves changes to disk and loads them at startup |
-| `minikv.cpp` | Reads commands and prints answers |
-| `tests.cpp` | Checks that storing and saving work |
+| `commands.h` | Runs one command and returns the answer |
+| `minikv.cpp` | Keyboard version |
+| `server.cpp` | Network version |
+| `tests.cpp` | Checks storing, saving and commands |
 
 ## Size limit
 
@@ -85,9 +105,19 @@ append-only log.
 - At startup the log is rewritten with only the current keys, so it stays small.
 - `GET` is not saved, so the order of use may differ slightly after a restart.
 
+## How the server works
+
+One thread serves every client. All sockets are non-blocking, and `poll()` tells
+the program which clients have sent something. With no second thread, two clients
+can never change the store at the same moment, so it needs no locks.
+
+TCP does not keep messages apart: one read can bring half a command or several.
+Each client therefore has a buffer, and only complete lines are run.
+
 ## Known limits
 
-- A value cannot contain spaces yet.
+- A key cannot contain spaces.
+- There is no password or encryption.
 - A power cut can lose the last few changes, because the operating system may not
   have written them to the disk yet.
 - Starting with a smaller size limit permanently removes the keys that do not fit.
@@ -100,5 +130,5 @@ append-only log.
 - [x] Tests
 - [x] Size limit that removes the least recently used key
 - [x] Saving to a file
-- [ ] Access over a network
+- [x] Access over a network
 - [ ] Docker and speed results
